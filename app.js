@@ -85,7 +85,7 @@
   function renderChips() {
     const c = $('chips');
     if (route !== 'today') { c.innerHTML = ''; return; }
-    c.innerHTML = ORDER.map((d) => `<button type="button" data-day="${d}" aria-pressed="${day === d}">${SPLIT[d].short}<span class="tag">${esc(SPLIT[d].alt ? 'alt' : SPLIT[d].name)}</span></button>`).join('');
+    c.innerHTML = ORDER.map((d) => `<button type="button" data-day="${d}" aria-pressed="${day === d}">${esc(SPLIT[d].name)}${SPLIT[d].tag ? `<span class="tag">${esc(SPLIT[d].tag)}</span>` : ''}</button>`).join('');
     const on = c.querySelector('[aria-pressed=true]');
     // Bring the chosen day into view only if it's cut off, measured against the chip row itself.
     if (on) {
@@ -132,7 +132,7 @@
     }).join('');
     const pct = total ? Math.round((done / total) * 100) : 0;
     const prCount = Object.values(prs).flat().filter(Boolean).length;
-    $('view').innerHTML = `<div class="head"><h2>${esc(plan.name)}</h2><div class="muted">${plan.alt ? 'Alternate upper body day' : esc(nice(today()))} · ${plan.ex.length} exercises</div>
+    $('view').innerHTML = `<div class="head"><h2>${esc(plan.name)}</h2><div class="muted">${plan.alt ? 'Alternate upper body day' : esc(nice(today()))}${plan.tag ? ` · ${esc(plan.tag)}` : ''} · ${plan.ex.length} exercises</div>
       <div class="meter"><i style="width:${pct}%"></i></div><div class="muted">${done} of ${total} sets done${prCount ? ` · ${prCount} PR${prCount > 1 ? 's' : ''} today` : ''}</div>${syncLine()}</div>
       ${done && done === total ? '<div class="yay">All sets done. Great work, Kaitlyn!</div>' : ''}
       ${cards}`;
@@ -141,8 +141,8 @@
   function renderRest() {
     const wd = new Date().getDay();
     const next = [1, 2, 3, 4, 5, 6].map((o) => BY_WEEKDAY[(wd + o) % 7]).find(Boolean);
-    $('view').innerHTML = `<div class="rest"><h2>Rest day</h2><p class="muted">Recovery is where the gains happen. Next up: ${esc(SPLIT[next].name)} (${SPLIT[next].short}).</p>
-      <p>Want to train anyway? Pick a workout above, or try the alternate day.</p><button type="button" class="btn main" data-day="upper">Start upper body</button></div>`;
+    $('view').innerHTML = `<div class="rest"><h2>Rest day</h2><p class="muted">Recovery is where the gains happen. Next up: ${esc(SPLIT[next].name)} on ${SPLIT[next].when}.</p>
+      <p>Want to train anyway? Pick a workout above, or try the alternate day.</p><button type="button" class="btn main" data-day="upper">Start Upper</button></div>`;
   }
 
   // Progress
