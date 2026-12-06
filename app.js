@@ -87,7 +87,11 @@
     if (route !== 'today') { c.innerHTML = ''; return; }
     c.innerHTML = ORDER.map((d) => `<button type="button" data-day="${d}" aria-pressed="${day === d}">${SPLIT[d].short}<span class="tag">${esc(SPLIT[d].alt ? 'alt' : SPLIT[d].name)}</span></button>`).join('');
     const on = c.querySelector('[aria-pressed=true]');
-    if (on) c.scrollLeft = on.offsetLeft - (c.clientWidth - on.offsetWidth) / 2;
+    // Bring the chosen day into view only if it's cut off, measured against the chip row itself.
+    if (on) {
+      const cr = c.getBoundingClientRect(), r = on.getBoundingClientRect();
+      if (r.left < cr.left || r.right > cr.right) c.scrollLeft += r.left - cr.left - (cr.width - r.width) / 2;
+    }
   }
 
   function renderToday() {

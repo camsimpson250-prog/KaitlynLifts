@@ -115,3 +115,5 @@ button { cursor: pointer; border: 0; background: none; }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
 .syncline { display: inline-block; margin-top: 4px; font-size: 13px; color: var(--acc); font-weight: 600; text-decoration: none; }
 .syncline.ok { color: var(--soft); font-weight: 500; }
+.chips { margin: 0 -16px; padding-inline: 16px; }
+@media (min-width: 600px) { .chips { flex-wrap: wrap; overflow: visible; } }

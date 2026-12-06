@@ -1,5 +1,5 @@
 // Lets the app open with no internet. Bump VERSION whenever app files change.
-const VERSION = 'lifts-v2';
+const VERSION = 'lifts-v3';
 const FILES = ['./', 'index.html', 'styles.css', 'split.js', 'app.js', 'sync.js', 'vendor/firebase.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
