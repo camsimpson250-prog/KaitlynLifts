@@ -26,7 +26,7 @@ const A = window.liftsApp;
 const report = (e) => { console.error('Sync problem', e); A.syncError(e); };
 const clean = (v) => JSON.parse(JSON.stringify(v));
 
-let col = null, unsub = null;
+let col = null, unsub = null, unsubP = null, pdoc = null, pTimer = null;
 const timers = {};
 
 window.liftsSync = {
@@ -53,13 +53,25 @@ window.liftsSync = {
     }, 600);
   },
   busy: (k) => k in timers,
+  // Profile (split edits, notes, bodyweight, settings) is one document.
+  pushProfile() {
+    if (!pdoc) return;
+    clearTimeout(pTimer);
+    pTimer = setTimeout(() => { pTimer = null; setDoc(pdoc, clean(A.getProfile())).catch(report); }, 800);
+  },
 };
 
 getRedirectResult(auth).catch(report);
 
 onAuthStateChanged(auth, (u) => {
   if (unsub) { unsub(); unsub = null; }
-  if (!u) { col = null; A.syncState(null); return; }
+  if (unsubP) { unsubP(); unsubP = null; }
+  if (!u) { col = null; pdoc = null; A.syncState(null); return; }
+  pdoc = doc(db, 'users', u.uid, 'kaitlynLiftsMeta', 'profile');
+  unsubP = onSnapshot(pdoc, (snap) => {
+    if (snap.metadata.fromCache || pTimer) return;
+    if (A.applyProfile(snap.exists() ? snap.data() : null)) window.liftsSync.pushProfile();
+  }, report);
   col = collection(db, 'users', u.uid, 'kaitlynLifts');
   let confirmed = false;
   A.syncState({ name: u.displayName || u.email || 'Google account', pending: true, confirmed: false });

@@ -110,10 +110,47 @@ button { cursor: pointer; border: 0; background: none; }
   color: var(--soft); text-decoration: none; font-size: 12px; font-weight: 600; }
 .tabbar svg { width: 24px; height: 24px; fill: currentColor; }
 .tabbar a.on { color: var(--acc); }
-#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 16px);
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 84px);
   background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 600; z-index: 7; max-width: 90vw; }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
 .syncline { display: inline-block; margin-top: 4px; font-size: 13px; color: var(--acc); font-weight: 600; text-decoration: none; }
 .syncline.ok { color: var(--soft); font-weight: 500; }
 .chips { margin: 0 -16px; padding-inline: 16px; }
 @media (min-width: 600px) { .chips { flex-wrap: wrap; overflow: visible; } }
+.note { margin: 8px 0 0; padding: 8px 12px; background: var(--bg); border-radius: 10px; font-size: 15px; font-style: italic; }
+.noteedit { display: block; margin-top: 8px; }
+.noteedit textarea { width: 100%; margin-top: 4px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); padding: 10px 12px; font: inherit; font-size: 16px; resize: vertical; }
+.noteedit textarea:focus { border-color: var(--acc); outline: none; }
+.nudge { margin: 6px 0 2px; padding: 8px 12px; border-radius: 10px; background: var(--done); font-size: 15px; }
+.nudge b { color: var(--acc); }
+.yay p { margin: 6px 0 2px; font-weight: 500; }
+.banner { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; border: 2px solid var(--acc); }
+.banner b { font-family: "Barlow Condensed"; font-size: 22px; color: var(--acc); }
+.banner span { color: var(--soft); font-size: 14px; }
+.calhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.calhead h2, .calhead h3 { text-align: center; flex: 1; }
+.calhead .btn { min-width: 44px; font-size: 22px; padding: 0; }
+.calhead .btn:disabled { opacity: .35; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 10px 0; text-align: center; }
+.cal .dow { font-size: 13px; color: var(--soft); font-weight: 600; }
+.cd { aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; font-size: 15px; color: var(--soft); max-width: 44px; width: 100%; margin: 0 auto; }
+.cd.on { background: var(--acc); color: var(--accInk); font-weight: 700; }
+.cd.now { box-shadow: inset 0 0 0 2px var(--acc); }
+.cd.on.now { box-shadow: inset 0 0 0 2px var(--accInk), 0 0 0 2px var(--acc); }
+.cd.sel { outline: 3px solid var(--ink); outline-offset: 1px; }
+.chart.small { height: 160px; }
+.bodyin { display: flex; align-items: center; gap: 6px; }
+.bodyin input, .field input { width: 96px; height: 44px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); padding: 0 10px; font-size: 16px; text-align: right; }
+.back { color: var(--acc); text-decoration: none; font-weight: 600; display: inline-block; margin-bottom: 6px; min-height: 32px; }
+.edit .ename { display: block; margin-bottom: 8px; }
+.edit .ename input { width: 100%; height: 48px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); padding: 0 12px; font-size: 18px; font-weight: 600; margin-top: 4px; }
+.erow { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 6px; padding: 10px 0; border-top: 1px dashed var(--line); }
+.erow > input { grid-column: 1 / -1; height: 44px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 10px; font-size: 16px; font-weight: 600; }
+.erow label { position: relative; grid-row: 2; }
+.erow label:nth-of-type(1) { grid-column: 2; } .erow label:nth-of-type(2) { grid-column: 3; }
+.erow label input { width: 100%; height: 44px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); padding: 0 34px 0 8px; font-size: 16px; }
+.erow label span { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--soft); pointer-events: none; }
+.emove { grid-row: 2; grid-column: 1; display: flex; gap: 4px; }
+.emove button { min-width: 44px; height: 44px; border-radius: 10px; background: var(--bg); color: var(--acc); font-weight: 700; }
+.emove button:disabled { opacity: .3; }
+.emove button.sure { background: var(--down); color: #fff; min-width: 64px; }

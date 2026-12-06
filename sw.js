@@ -1,6 +1,6 @@
 // Lets the app open with no internet. Bump VERSION whenever app files change.
-const VERSION = 'lifts-v4';
-const FILES = ['./', 'index.html', 'styles.css', 'split.js', 'app.js', 'sync.js', 'vendor/firebase.js', 'manifest.webmanifest',
+const VERSION = 'lifts-v5';
+const FILES = ['./', 'index.html', 'styles.css', 'split.js', 'notes.js', 'app.js', 'sync.js', 'vendor/firebase.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
