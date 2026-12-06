@@ -21,6 +21,12 @@
   let settings = { rest: 90 };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(LS_SET) || '{}')); } catch {}
   const save = () => { try { localStorage.setItem(LS, JSON.stringify(sessions)); } catch { toast("Couldn't save. Is storage full?"); } };
+  // Every local change to one workout goes through here so it also syncs when signed in.
+  function changed(k) {
+    if (sessions[k]) sessions[k].updated = Date.now();
+    save();
+    if (window.liftsSync) window.liftsSync.push(k);
+  }
   const saveSettings = () => { try { localStorage.setItem(LS_SET, JSON.stringify(settings)); } catch {} };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
@@ -123,7 +129,7 @@
     const pct = total ? Math.round((done / total) * 100) : 0;
     const prCount = Object.values(prs).flat().filter(Boolean).length;
     $('view').innerHTML = `<div class="head"><h2>${esc(plan.name)}</h2><div class="muted">${plan.alt ? 'Alternate upper body day' : esc(nice(today()))} · ${plan.ex.length} exercises</div>
-      <div class="meter"><i style="width:${pct}%"></i></div><div class="muted">${done} of ${total} sets done${prCount ? ` · ${prCount} PR${prCount > 1 ? 's' : ''} today` : ''}</div></div>
+      <div class="meter"><i style="width:${pct}%"></i></div><div class="muted">${done} of ${total} sets done${prCount ? ` · ${prCount} PR${prCount > 1 ? 's' : ''} today` : ''}</div>${syncLine()}</div>
       ${done && done === total ? '<div class="yay">All sets done. Great work, Kaitlyn!</div>' : ''}
       ${cards}`;
   }
@@ -253,12 +259,27 @@
     $('view').innerHTML = `<div class="head"><h2>Settings</h2></div>
       <section class="card"><div class="field"><label for="restIn"><b>Rest timer</b><br><span class="muted">Seconds after each checked set</span></label>
         <input id="restIn" type="number" inputmode="numeric" min="15" max="600" step="15" value="${settings.rest}"></div></section>
+      ${syncCard()}
       <section class="card"><h3>Backup</h3>
-        <p class="muted">Workouts are saved on this phone only (${n} so far). Save a backup now and then, for example to Files or iCloud Drive, so nothing is lost if the phone is replaced.</p>
+        <p class="muted">${sync.user ? `Workouts sync to ${esc(sync.user.name)} (${n} so far). A file backup is still a nice extra.` : `Workouts are saved on this phone only (${n} so far).`} Save a backup now and then, for example to Files or iCloud Drive, so nothing is lost if the phone is replaced.</p>
         <div class="tools"><button type="button" class="btn main" id="backup">Save a backup</button><button type="button" class="btn" id="restoreBtn">Restore a backup</button></div>
         <input type="file" id="restoreFile" accept="application/json,.json" hidden></section>
       <section class="card"><h3>Add to home screen</h3>
         <p class="muted">iPhone: open this page in Safari, tap Share, then "Add to Home Screen". Android: open it in Chrome, tap the ⋮ menu, then "Install app" or "Add to Home screen".</p></section>`;
+  }
+
+  function syncCard() {
+    if (!sync.loaded) return `<section class="card"><h3>Sync</h3><p class="muted">${sync.failed ? "Sync couldn't load. Check the connection and reopen the app." : 'Loading sync…'}</p></section>`;
+    if (!sync.user) return `<section class="card"><h3>Sync</h3><p class="muted">Sign in with Google to save every workout to your account. They'll be safe if the phone is lost, and they show up on any device you sign in on.</p>
+      <div class="tools"><button type="button" class="btn main" id="signIn">Sign in with Google</button></div></section>`;
+    return `<section class="card"><h3>Sync</h3><div class="kv"><span>Signed in as <b>${esc(sync.user.name)}</b></span></div>
+      <p class="muted">${sync.user.confirmed ? (sync.user.pending ? 'Saving…' : 'Everything is synced.') : 'Connecting…'} Workouts logged with no signal sync when you're back online.</p>
+      <div class="tools"><button type="button" class="btn" id="signOut">Sign out</button></div></section>`;
+  }
+  function syncLine() {
+    if (!sync.loaded || route !== 'today') return '';
+    if (!sync.user) return '<a class="syncline" href="#/settings">Saved on this phone only. Sign in to sync</a>';
+    return `<span class="syncline ok">${sync.user.confirmed && !sync.user.pending ? 'Synced' : 'Saving…'}</span>`;
   }
 
   function render() {
@@ -279,11 +300,13 @@
     const mb = e.target.closest('[data-metric]');
     if (mb) { metric = mb.dataset.metric; render(); return; }
     if (e.target.id === 'backup') return backup();
+    if (e.target.id === 'signIn') { window.liftsSync.signIn().catch((err) => toast(signInMsg(err))); return; }
+    if (e.target.id === 'signOut') { window.liftsSync.signOut(); return; }
     if (e.target.id === 'restoreBtn') return $('restoreFile').click();
     const b = e.target.closest('[data-act]'); if (!b) return;
     const act = b.dataset.act;
     if (act === 'del') {
-      if (b.dataset.sure) { delete sessions[b.dataset.k]; save(); render(); toast('Workout deleted'); }
+      if (b.dataset.sure) { delete sessions[b.dataset.k]; changed(b.dataset.k); render(); toast('Workout deleted'); }
       else { b.dataset.sure = '1'; b.textContent = 'Tap again to delete'; }
       return;
     }
@@ -308,7 +331,7 @@
     } else if (act === 'hist') {
       openHist.has(ek) ? openHist.delete(ek) : openHist.add(ek); render(); return;
     }
-    sess.updated = Date.now(); save(); render();
+    changed(k); render();
   });
 
   document.addEventListener('input', (e) => {
@@ -319,7 +342,7 @@
     const sess = sessionFor(day), sets = (sess.ex[ek] = sess.ex[ek] || []);
     while (sets.length <= i) sets.push({ w: '', r: '' });
     sets[i][inp.dataset.f] = inp.value.trim();
-    sess.updated = Date.now(); save();
+    changed(keyFor(day));
   });
   document.addEventListener('change', (e) => {
     if (e.target.id === 'pickEx') { progEx = e.target.value; render(); }
@@ -345,7 +368,7 @@
       let added = 0;
       for (const [k, s] of Object.entries(d.sessions)) {
         if (!s || typeof s.date !== 'string' || typeof s.ex !== 'object') continue;
-        if (!sessions[k] || (s.updated || 0) > (sessions[k].updated || 0)) { sessions[k] = s; added++; }
+        if (!sessions[k] || (s.updated || 0) > (sessions[k].updated || 0)) { sessions[k] = { ...s, synced: false, updated: Date.now() }; added++; if (window.liftsSync) window.liftsSync.push(k); }
       }
       save(); render(); toast(`Restored ${added} workout${added === 1 ? '' : 's'}`);
     }).catch(() => toast("That file isn't a Lifts backup"));
@@ -376,6 +399,51 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && today() !== lastDate) { lastDate = today(); day = BY_WEEKDAY[new Date().getDay()] || 'rest'; render(); }
   });
+
+  // ---------- bridge for sync.js ----------
+  const sync = { loaded: false, failed: false, user: null };
+  const signInMsg = (e) => {
+    const c = (e && e.code) || '';
+    if (c === 'auth/unauthorized-domain') return "Sign-in isn't set up for this web address yet";
+    if (c === 'auth/network-request-failed') return 'No connection. Try again with signal';
+    return "Sign-in didn't work. Try again";
+  };
+  const typing = () => { const a = document.activeElement; return a && a.tagName === 'INPUT'; };
+  window.liftsApp = {
+    get: (k) => sessions[k],
+    hasData,
+    syncReady() { sync.loaded = true; if (route === 'settings') render(); },
+    syncError(e) { if (e && e.code === 'permission-denied') toast("Sync isn't allowed for this account"); },
+    syncState(u) {
+      if (!u && sync.user) { for (const s of Object.values(sessions)) delete s.synced; save(); }
+      sync.user = u;
+      const el = document.querySelector('.syncline');
+      if (route === 'settings' || (route === 'today' && !typing())) render();
+      else if (el) el.outerHTML = syncLine();
+    },
+    // Merge the cloud copy in. Newest edit wins. Returns keys that should be uploaded.
+    applyRemote(remote, confirmed) {
+      const push = [], busy = (k) => window.liftsSync && window.liftsSync.busy(k);
+      let dirty = false;
+      for (const [k, r] of Object.entries(remote)) {
+        if (busy(k) || !r || typeof r.date !== 'string' || typeof r.ex !== 'object') continue;
+        const l = sessions[k];
+        if (!l || (r.updated || 0) > (l.updated || 0)) { sessions[k] = { ...r, synced: true }; dirty = true; }
+        else if ((l.updated || 0) > (r.updated || 0)) push.push(k);
+        else if (!l.synced) { l.synced = true; dirty = true; }
+      }
+      if (confirmed) {
+        for (const [k, l] of Object.entries(sessions)) {
+          if (k in remote || busy(k)) continue;
+          if (l.synced) { delete sessions[k]; dirty = true; } // deleted on another device
+          else if (hasData(l)) push.push(k);
+        }
+      }
+      if (dirty) { save(); if (!typing()) render(); }
+      return push;
+    },
+  };
+  setTimeout(() => { if (!sync.loaded) { sync.failed = true; if (route === 'settings') render(); } }, 15000);
 
   readHash(); render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

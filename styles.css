@@ -113,3 +113,5 @@ button { cursor: pointer; border: 0; background: none; }
 #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 16px);
   background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-weight: 600; z-index: 7; max-width: 90vw; }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+.syncline { display: inline-block; margin-top: 4px; font-size: 13px; color: var(--acc); font-weight: 600; text-decoration: none; }
+.syncline.ok { color: var(--soft); font-weight: 500; }
