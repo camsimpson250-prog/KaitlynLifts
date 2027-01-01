@@ -28,7 +28,7 @@ aside { display: none; }
   position: relative; flex: 1; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--body), system-ui, sans-serif; }
 .app h1, .app h2, .app h3 { font-family: var(--disp), var(--body), sans-serif; font-weight: var(--dw); line-height: 1.15; text-wrap: balance; }
 .app :focus-visible, .bar :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
-.scroller { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.scroller { scrollbar-width: none; flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 .topbar { padding: 8px 16px 0; }
 .topbar h1 { font-size: var(--h1); }
 .topbar p { color: var(--soft); }
