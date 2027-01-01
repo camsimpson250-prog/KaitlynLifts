@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lifting app prototypes</title>
+<meta name="claude:search" content="Four interactive redesigns of a phone workout log, switchable from a bar at the top: Raspberry, Coquette, Lip gloss and Bloom. Log sets, try the rest timer, and browse progress, history and settings with made-up sample data, in light or dark.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&family=Caprasimo&family=Figtree:wght@400;500;600;700&family=Karla:wght@400;500;600;700&family=Rosarivo&family=Unbounded:wght@600;700&family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="bar">
+  <div class="looks" id="looks" role="group" aria-label="Prototype"></div>
+  <button type="button" id="mode">Dark</button>
+</div>
+<div class="stage">
+  <div class="app" id="app">
+    <div class="scroller" id="scroller">
+      <header class="topbar" id="topbar">
+        <h1 id="title">Kaitlyn's Lifts</h1><p id="sub"></p>
+        <nav class="chips" id="chips" aria-label="Choose a workout"></nav>
+      </header>
+      <main id="view" class="wrap"></main>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <div class="timer" id="timer" role="timer">
+      <strong id="tLeft">1:30</strong><span class="grow">Rest</span>
+      <button id="tMinus" type="button" aria-label="15 seconds less">−15</button><button id="tPlus" type="button" aria-label="15 seconds more">+15</button><button id="tSkip" type="button">Skip</button>
+    </div>
+    <nav class="tabbar" aria-label="Main">
+      <a href="#/today" data-tab="today"><svg viewBox="0 0 24 24"><path d="M3 10h3v4H3zM18 10h3v4h-3zM6 7h3v10H6zM15 7h3v10h-3zM9 11h6v2H9z"/></svg><span>Today</span></a>
+      <a href="#/progress" data-tab="progress"><svg viewBox="0 0 24 24"><path d="M3 19h18v2H3zM5 15l4-5 4 3 6-8 1.6 1.2-7.2 9.6-4-3-2.8 3.4z"/></svg><span>Progress</span></a>
+      <a href="#/history" data-tab="history"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9h2a7 7 0 1 0 2.1-5L9 9H3V3l2.7 2.7A9 9 0 0 1 12 3zm-1 4h2v5l4 2.3-1 1.7-5-3z"/></svg><span>History</span></a>
+      <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 6h10v2H4zM18 6h2v2h-2zM14 4h2v6h-2zM4 16h4v2H4zM12 16h8v2h-8zM8 14h2v6H8z"/></svg><span>Settings</span></a>
+    </nav>
+  </div>
+  <aside id="about"></aside>
+</div>
+<script src="split.js"></script><script src="notes.js"></script><script src="looks.js"></script><script src="app.js"></script>
+</body>
+</html>
