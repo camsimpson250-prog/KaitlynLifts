@@ -2,7 +2,7 @@
 
 Kaitlyn's lifting app. It runs in the phone's browser and can be added to the home screen like a normal app, the same way as her budget app.
 
-- **Today:** opens on today's workout from her split (Tue and Thu are rest days, "Upper" is the alternate upper body day). Log weight and reps per set; last time's numbers show in each box. Checking a set starts the rest timer. When she hit the rep goal on every set last time, it suggests 5 lb more (2.5 under 30 lb). Each exercise can have a note (seat height, handle). PRs get a badge and a note from Cam.
+- **Today:** opens on today's workout from her split (Tue and Thu are rest days, "Upper" is the alternate upper body day). One lift is open at a time: set the weight and reps with plus and minus (or tap the number to type), then tap Log set. Last time's numbers are already filled in. After the last set the next lift opens. Tap a logged set to change or delete it. The garden at the top has one bud per set, and each logged set opens a flower. Logging a set starts the rest timer. When she hit the rep goal on every set last time, it suggests 5 lb more (2.5 under 30 lb). Each exercise can have a note (seat height, handle). PRs get a badge and a note from Cam.
 - **Progress:** workouts this week and month, weeks in a row, a chart per exercise (estimated 1-rep max or heaviest set, reps for bodyweight moves), best set ever, recent PRs, a month calendar and a bodyweight log with chart.
 - **Month in review:** workouts, PRs, sets, total pounds lifted, biggest gains and a note. A banner on Today offers it on the last day of a month and the first week of the next.
 - **Edit workouts:** Settings → Edit workouts renames workouts and adds, removes, reorders exercises, sets and rep goals. Stored in her profile; `split.js` stays the original.
@@ -19,6 +19,6 @@ Kaitlyn's lifting app. It runs in the phone's browser and can be added to the ho
 - `sync.js`: Google sign-in and Firestore sync
 - `vendor/firebase.js`: Firebase SDK 13.4.0 (app, auth, firestore) bundled into one file with esbuild, so there's still no build step
 - `vercel.json`: sign-in rewrites
-- `styles.css`: look and feel (light and dark mode)
+- `styles.css`: the Bloom look (lilac, butter yellow, pink), light and dark mode
 - `sw.js`: lets the app open offline. Bump `VERSION` when files change.
 - `manifest.webmanifest`, `icons/`: home-screen name and icon

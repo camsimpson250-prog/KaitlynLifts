@@ -3,7 +3,7 @@
 (() => {
   const DEFAULT_SPLIT = window.SPLIT, ORDER = window.ORDER, BY_WEEKDAY = window.BY_WEEKDAY;
   const NOTES = window.CAM_NOTES || [];
-  const LS = 'kaitlyn-lifts-v1', LS_PROFILE = 'kaitlyn-lifts-profile', LS_OLD_SET = 'kaitlyn-lifts-settings';
+  const LS = 'kaitlyn-lifts-v1', LS_PROFILE = 'kaitlyn-lifts-profile', LS_OLD_SET = 'kaitlyn-lifts-settings', LS_DRAFTS = 'kaitlyn-lifts-drafts';
   const GOAL = 10; // default rep goal before suggesting more weight
 
   const $ = (id) => document.getElementById(id);
@@ -27,12 +27,13 @@
     if (old && old.rest) profile.rest = old.rest;
     Object.assign(profile, JSON.parse(localStorage.getItem(LS_PROFILE) || '{}'));
   } catch {}
-  const save = () => { try { localStorage.setItem(LS, JSON.stringify(sessions)); } catch { toast("Couldn't save. Is storage full?"); } };
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify(sessions)); return true; } catch { toast("Couldn't save to this phone. Free up some storage, then change or log a set to save again.", 6000); return false; } };
   // Every local change to one workout goes through here so it also syncs when signed in.
   function changed(k) {
     if (sessions[k]) sessions[k].updated = Date.now();
-    save();
+    const ok = save();
     if (window.liftsSync) window.liftsSync.push(k);
+    return ok;
   }
   function profileChanged() {
     profile.updated = Date.now();
@@ -66,7 +67,8 @@
     return chrono().reverse().filter(([k, s]) => k !== skipKey && (s.ex[exKey] || []).some(filled))
       .map(([, s]) => ({ date: s.date, sets: s.ex[exKey].filter(filled) }));
   }
-  const fmtSet = (s) => `${num(s.w) != null ? s.w : 'BW'}×${num(s.r) != null ? s.r : '–'}`;
+  const fmtSet = (s) => num(s.w) ? `${num(s.r) ?? '–'} @ ${s.w}` : `${num(s.r) ?? '–'} reps`;
+  const fmtSets = (a) => { const out = []; for (const s of a) { const t = fmtSet(s), l = out[out.length - 1]; if (l && l.t === t) l.n++; else out.push({ t, n: 1 }); } return out.map((x) => x.n > 1 ? `${x.n} × ${x.t.replace(' reps', '')}` : x.t).join(', '); };
   // Estimated one-rep max (Epley), the same measure ProgOVLD charts.
   const e1rm = (s) => { const w = num(s.w), r = num(s.r); return w == null || r == null || r < 1 ? 0 : r === 1 ? w : w * (1 + Math.min(r, 15) / 30); };
 
@@ -86,18 +88,18 @@
     const prior = {}, out = {};
     for (const [k, s] of chrono()) {
       for (const [ek, sets] of Object.entries(s.ex)) {
-        const p = prior[ek] = prior[ek] || [];
+        const p = prior[ek] = prior[ek] || new Map(); // weight → most reps so far
         const marks = (out[k] = out[k] || {})[ek] = [];
         sets.forEach((set, i) => {
           const w = num(set.w) ?? 0, r = num(set.r);
           if (!filled(set) || r == null || r < 1) return;
-          if (p.length) {
-            const heaviest = Math.max(...p.map((x) => x.w));
-            const best = Math.max(0, ...p.filter((x) => x.w >= w).map((x) => x.r));
+          if (p.size) {
+            const heaviest = Math.max(...p.keys());
+            const best = Math.max(0, ...[...p].filter(([pw]) => pw >= w).map(([, pr]) => pr));
             if (w > heaviest && w > 0) marks[i] = 'Weight PR';
             else if (r > best) marks[i] = 'Rep PR';
           }
-          p.push({ w, r });
+          p.set(w, Math.max(p.get(w) || 0, r));
         });
       }
     }
@@ -112,7 +114,7 @@
     const h = location.hash.replace(/^#\/?/, '');
     route = ROUTES.includes(h) ? h : 'today';
   }
-  window.addEventListener('hashchange', () => { readHash(); render(); scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => { readHash(); render(); scrollTo(0, 0); if (route === 'today') showOpen(); });
 
   // ---------- Today ----------
   function renderChips() {
@@ -128,67 +130,107 @@
     }
   }
 
+
+  // ---------- garden: one bud per set, and each logged set opens a flower ----------
+  const petals = (n, r, w, h, f) => Array.from({ length: n }, (_, i) => `<ellipse cy="${-r}" rx="${w}" ry="${h}" fill="${f}" transform="rotate(${i * 360 / n})"/>`).join('');
+  const flowers = [
+    () => petals(9, 7.5, 3.1, 5.6, 'var(--f1)') + '<circle r="4.4" fill="var(--f2)"/>',
+    () => petals(5, 6, 5.6, 6.4, 'var(--f3)') + '<circle r="3.6" fill="var(--f2)"/>',
+    () => '<path d="M-9-9C-5-6-3-9 0-13 3-9 5-6 9-9 11 2 7 9 0 9S-11 2-9-9z" fill="var(--f4)"/><path d="M0-13C-5-6-5 3 0 9 5 3 5-6 0-13z" fill="var(--f5)"/>',
+  ];
+  const garden = (d, t) => {
+    const W = 360, H = 92, gap = W / t;
+    return `<svg class="pic" viewBox="0 0 ${W} ${H}" aria-hidden="true">${Array.from({ length: t }, (_, i) => {
+      const x = gap * (i + .5), y = [34, 54, 24, 46, 62, 30, 50][i % 7], lean = [5, -4, 3, -6, 4, -3, 6][i % 7], on = i < d;
+      return `<path d="M${x + lean} ${H}Q${x + lean} ${(y + H) / 2} ${x} ${y}" stroke="var(--stem)" stroke-width="2.4" fill="none"/>
+        <path d="M${x + lean} ${H - 6}q${lean > 0 ? -12 : 12}-3 ${lean > 0 ? -12 : 12}-15q${lean > 0 ? 11 : -11} 2 ${lean > 0 ? 12 : -12} 15z" fill="var(--stem)"/>
+        <g transform="translate(${x} ${y})">${on ? `<g class="${i === d - 1 ? 'pop' : ''}"><g transform="scale(${Math.min(1.2, gap / 24).toFixed(2)})">${flowers[i % 3]()}</g></g>` : '<path d="M0-8C5-3 5 4 0 6-5 4-5-3 0-8z" fill="var(--stem)"/><path d="M0-8C2.500-5 2.500-2 0 0-2.500-2-2.500-5 0-8z" fill="var(--f3)"/>'}</g>`;
+    }).join('')}</svg>`;
+  };
+
+
+  // ---------- one lift open at a time ----------
+  let openEk, editI = null, lastTap = 0;
+  // Numbers dialed in but not logged yet. Kept on this phone so a reload mid-set loses nothing.
+  let drafts = {};
+  try { drafts = JSON.parse(localStorage.getItem(LS_DRAFTS) || '{}') || {}; } catch {}
+  const saveDrafts = () => { try { localStorage.setItem(LS_DRAFTS, JSON.stringify(drafts)); } catch {} };
+  const planSets = (ek, n) => Math.max(n, (sessionFor(day).ex[ek] || []).length);
+  const nextSet = (ek, n) => { const a = sessionFor(day).ex[ek] || []; for (let i = 0; i < planSets(ek, n); i++) if (!a[i] || !a[i].d) return i; return -1; };
+  function nextLift(after) {
+    const ex = SPLIT()[day].ex, from = ex.findIndex((e) => e[0] === after) + 1;
+    const hit = [...ex.slice(from), ...ex.slice(0, from)].find((e) => nextSet(e[0], e[2]) >= 0);
+    return hit ? hit[0] : null;
+  }
+  function draftFor(ek, i, last, sug, goal) {
+    const sets = sessionFor(day).ex[ek] || [];
+    if (editI != null && sets[i]) return { w: num(sets[i].w) || 0, r: num(sets[i].r) || 0 };
+    if (filled(sets[i])) return { w: num(sets[i].w) || 0, r: num(sets[i].r) || goal }; // typed in the old version, never checked off
+    const before = sets.slice(0, i).filter((s) => s && s.d).pop(), l = last && (last.sets[i] || last.sets[last.sets.length - 1]);
+    return { w: before ? num(before.w) || 0 : sug ? sug.to : l ? num(l.w) || 0 : 0, r: (l && num(l.r)) || (before && num(before.r)) || goal };
+  }
+  const stepOf = (f, v, dir) => f === 'r' ? 1 : (dir < 0 ? v <= 30 : v < 30) ? 2.5 : 5;
+  function control(f, v, label) {
+    return `<div class="num"><span class="lab" id="lab-${f}">${label}</span><div class="step">
+      <button type="button" data-act="minus" data-f="${f}" aria-label="Less ${label.toLowerCase()}">−</button>
+      <input id="num-${f}" data-num="${f}" inputmode="${f === 'w' ? 'decimal' : 'numeric'}" aria-labelledby="lab-${f}" value="${v}" autocomplete="off">
+      <button type="button" data-act="plus" data-f="${f}" aria-label="More ${label.toLowerCase()}">+</button></div></div>`;
+  }
   function renderToday() {
     if (day === 'rest') return renderRest();
-    const plan = SPLIT()[day], sess = sessionFor(day), k = keyFor(day);
-    const prs = (computePRs()[k]) || {};
+    const plan = SPLIT()[day], sess = sessionFor(day), k = keyFor(day), prs = computePRs()[k] || {};
+    if (openEk === undefined || (openEk && !plan.ex.some((e) => e[0] === openEk))) openEk = nextLift();
     let total = 0, done = 0;
-    const cards = plan.ex.map(([ek, name, n, focus, goalIn]) => {
-      const goal = goalIn || GOAL;
-      const sets = sess.ex[ek] || [];
-      const count = Math.max(n, sets.length);
-      const hist = past(ek, k), last = hist[0];
-      const sug = suggestion(last, n, goal);
-      const note = (profile.notes || {})[ek] || '';
-      let rows = '';
-      for (let i = 0; i < count; i++) {
-        const s = sets[i] || {};
-        const l = (last && (last.sets[i] || last.sets[last.sets.length - 1])) || {};
-        const wPh = sug ? sug.to : l.w;
-        total++; if (s.d) done++;
-        const pr = prs[ek] && prs[ek][i];
-        rows += `<div class="row${s.d ? ' on' : ''}" data-ex="${ek}" data-i="${i}">
-          ${pr ? `<span class="pr">${pr}</span>` : ''}
-          <span class="n">${i + 1}</span>
-          <label><input inputmode="decimal" data-f="w" aria-label="${esc(name)} set ${i + 1} weight" placeholder="${esc(wPh ?? '')}" value="${esc(s.w ?? '')}"><span>lb</span></label>
-          <label><input inputmode="numeric" data-f="r" aria-label="${esc(name)} set ${i + 1} reps" placeholder="${esc(l.r ?? '')}" value="${esc(s.r ?? '')}"><span>reps</span></label>
-          <button type="button" class="chk" data-act="done" aria-label="Set ${i + 1} done" aria-pressed="${!!s.d}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-        </div>`;
-      }
-      const histHtml = openHist.has(ek) ? `<div class="hist">${hist.length ? hist.slice(0, 6).map((h) => `<div><span>${esc(nice(h.date))}</span><span>${esc(h.sets.map(fmtSet).join(', '))}</span></div>`).join('') : '<div><span>No history yet. It fills in as you log.</span></div>'}</div>` : '';
-      const noteHtml = openNote.has(ek)
-        ? `<label class="noteedit"><span class="muted">Note for ${esc(name)}</span><textarea data-note="${ek}" rows="2" placeholder="Seat 4, pin 6, blue handle…">${esc(note)}</textarea></label>`
-        : note ? `<p class="note">${esc(note)}</p>` : '';
-      return `<section class="card" data-ex="${ek}">
-        <h3>${esc(name)}</h3><div class="focus">${focus ? esc(focus) + ' · ' : ''}${n} ${n === 1 ? 'set' : 'sets'} · goal ${goal} reps</div>
-        ${noteHtml}
-        <div class="last">${last ? `Last time (${esc(nice(last.date))}): <b>${esc(last.sets.map(fmtSet).join(', '))}</b>` : 'First time logging this one. Pick a weight that feels solid.'}</div>
-        ${sug ? `<div class="nudge">You hit ${goal}+ reps on every set last time. Try <b>${sug.to} lb</b> today.</div>` : ''}
-        ${rows}
-        <div class="tools">
-          ${last ? '<button type="button" data-act="copy">Use last time</button>' : ''}
-          <button type="button" data-act="add">+ Set</button>
-          ${count > n ? '<button type="button" data-act="remove">− Set</button>' : ''}
-          <button type="button" data-act="note" aria-expanded="${openNote.has(ek)}">${openNote.has(ek) ? 'Done' : note ? 'Edit note' : 'Note'}</button>
-          <button type="button" data-act="hist" aria-expanded="${openHist.has(ek)}">${openHist.has(ek) ? 'Hide history' : 'History'}</button>
-        </div>${histHtml}
-      </section>`;
+    const lifts = plan.ex.map(([ek, name, n, focus, goalIn]) => {
+      const goal = goalIn || GOAL, sets = sess.ex[ek] || [], count = planSets(ek, n), logged = sets.filter((s) => s && s.d);
+      total += count; done += logged.length;
+      const full = logged.length === count, open = ek === openEk, hasPR = (prs[ek] || []).some(Boolean);
+      const status = logged.length ? (full ? fmtSets(logged) : `${logged.length} of ${count} sets`) : `${count} ${count === 1 ? 'set' : 'sets'}`;
+      const head = `<h3><button type="button" class="lhead" data-act="open" aria-expanded="${open}"><span class="nm">${esc(name)}</span>${open ? `<span class="st">${esc(focus || '')}</span>` : `<span class="st">${hasPR ? '<b>PR</b> ' : ''}${esc(status)}</span>${full ? '<svg class="tick" viewBox="0 0 24 24" aria-label="Done"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}`}</button></h3>`;
+      if (!open) return `<section class="lift${full ? ' full' : ''}" data-ex="${ek}">${head}</section>`;
+      const hist = past(ek, k), last = hist[0], sug = suggestion(last, n, goal), note = (profile.notes || {})[ek] || '';
+      const i = editI != null ? editI : nextSet(ek, n);
+      if (i >= 0 && (!drafts[ek] || drafts[ek].i !== i || drafts[ek].day !== k)) drafts[ek] = { i, day: k, ...draftFor(ek, i, last, sug, goal) };
+      const d = drafts[ek];
+      const tiles = Array.from({ length: count }, (_, j) => {
+        const s = sets[j], on = s && s.d, pr = (prs[ek] || [])[j];
+        return `<button type="button" class="tile${on ? ' on' : ''}${j === i ? ' cur' : ''}" data-act="tile" data-i="${j}"${on ? ` aria-label="Change set ${j + 1}, ${esc(fmtSet(s))}"` : ' disabled'}><span>${on && pr ? pr : `Set ${j + 1}`}</span>${on ? `<b>${esc(fmtSet(s))}</b>` : ''}</button>`;
+      }).join('');
+      const empty = count > n && !(sets[count - 1] && sets[count - 1].d);
+      return `<section class="lift open" data-ex="${ek}">${head}<div class="lbody">
+        <p class="last">${last ? `Last time ${esc(fmtSets(last.sets))}, ${esc(short(last.date))}${sug ? `. You hit ${goal} on every set, so <b>try ${sug.to} lb</b>.` : ''}` : 'First time logging this one. Pick a weight that feels solid.'}</p>
+        ${openNote.has(ek) ? `<label class="noteedit"><span>Note for ${esc(name)}</span><textarea data-note="${ek}" rows="2" placeholder="Seat 4, pin 6, blue handle">${esc(note)}</textarea></label>` : note ? `<p class="note">${esc(note)}</p>` : ''}
+        <div class="tiles">${tiles}</div>
+        ${i >= 0 ? `<div class="nums">${control('w', d.w, 'Weight, lb')}${control('r', d.r, 'Reps')}</div>
+        <button type="button" class="log" data-act="log">${editI != null ? `Save set ${i + 1}` : `Log set ${i + 1}`}</button>` : '<p class="alldone">All sets logged. Tap a set to change it.</p>'}
+        <div class="ltools">${editI != null ? '<button type="button" data-act="unset">Delete set</button><button type="button" data-act="cancel">Cancel</button>' : `
+          <button type="button" data-act="${empty ? 'remove' : 'add'}">${empty ? 'Remove set' : 'Add set'}</button>
+          <button type="button" data-act="note" aria-expanded="${openNote.has(ek)}">${openNote.has(ek) ? 'Close note' : note ? 'Edit note' : 'Note'}</button>
+          <button type="button" data-act="hist" aria-expanded="${openHist.has(ek)}">${openHist.has(ek) ? 'Hide history' : 'History'}</button>`}</div>
+        ${openHist.has(ek) ? `<div class="hist">${hist.length ? hist.slice(0, 6).map((h) => `<div><span>${esc(nice(h.date))}</span><span>${esc(fmtSets(h.sets))}</span></div>`).join('') : '<div><span>No history yet. It fills in as you log.</span></div>'}</div>` : ''}
+      </div></section>`;
     }).join('');
-    const pct = total ? Math.round((done / total) * 100) : 0;
-    const prCount = Object.values(prs).flat().filter(Boolean).length;
-    if (done && done === total && !sess.note) { sess.note = pick(NOTES) || ''; save(); }
-    $('view').innerHTML = `<div class="head"><h2>${esc(plan.name)}</h2><div class="muted">${plan.alt ? 'Alternate upper body day' : esc(nice(today()))}${plan.tag ? ` · ${esc(plan.tag)}` : ''} · ${plan.ex.length} exercises</div>
-      <div class="meter"><i style="width:${pct}%"></i></div><div class="muted">${done} of ${total} sets done${prCount ? ` · ${prCount} PR${prCount > 1 ? 's' : ''} today` : ''}</div>${syncLine()}</div>
-      ${reviewBanner()}
-      ${done && done === total ? `<div class="yay"><b>All sets done!</b>${sess.note ? `<p>${esc(sess.note)}</p><span class="muted">Cam</span>` : ''}</div>` : ''}
-      ${cards}`;
+    const prCount = Object.values(prs).flat().filter(Boolean).length, fin = done && done === total;
+    if (fin && !sess.note) { sess.note = pick(NOTES) || ''; save(); }
+    $('view').innerHTML = `<div class="prog">${garden(done, total)}<p>${done} of ${total} sets done${prCount ? `, ${prCount} PR${prCount > 1 ? 's' : ''} today` : ''}</p></div>
+      ${fin ? `<div class="yay"><b>All sets done!</b>${sess.note ? `<p>${esc(sess.note)}</p><span>Cam</span>` : ''}</div>` : ''}
+      <div class="lifts">${lifts}</div>${reviewBanner()}${syncLine()}`;
+  }
+  // Keep the open lift's tiles, numbers and Log button in view together.
+  function showOpen() {
+    const el = document.querySelector('.lift.open'); if (!el) return;
+    const top = el.getBoundingClientRect().top - $('statusbar').offsetHeight - 12;
+    const bar = $('timer').classList.contains('show') ? $('timer') : document.querySelector('.tabbar');
+    const low = (el.querySelector('.log') || el).getBoundingClientRect().bottom + 16 - bar.getBoundingClientRect().top;
+    if (top < 0) scrollBy(0, top);
+    else if (low > 0) scrollBy(0, Math.min(low, top));
   }
 
   function renderRest() {
     const wd = new Date().getDay(), S = SPLIT();
     const next = [1, 2, 3, 4, 5, 6].map((o) => BY_WEEKDAY[(wd + o) % 7]).find(Boolean);
     $('view').innerHTML = `<div class="rest"><h2>Rest day</h2><p class="muted">Recovery is where the gains happen. Next up: ${esc(S[next].name)} on ${esc(S[next].when || '')}.</p>
-      <p>Want to train anyway? Pick a workout above, or try the alternate day.</p>${reviewBanner()}<button type="button" class="btn main" data-day="upper">Start ${esc(S.upper.name)}</button></div>`;
+      <p>Want to train anyway? Pick a workout above, or try the alternate day.</p><button type="button" class="btn main" data-day="upper">Start ${esc(S.upper.name)}</button></div>${reviewBanner()}${syncLine()}`;
   }
 
   // ---------- Progress ----------
@@ -280,11 +322,11 @@
         ${delta != null ? `<div class="${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '+' : '−'}${Math.abs(delta)} ${liftUnit} since ${esc(short(first.date))}</div>` : '<div class="muted">Log it again to see the trend.</div>'}
         <div class="chart" id="chart"></div>
         ${bestSet ? `<div class="kv muted"><span>Best set ever</span><span>${esc(fmtSet(bestSet.x))} on ${esc(short(bestSet.date))}</span></div>` : ''}
-        ${m === 'e1rm' ? '<p class="muted">Strength is an estimate of the most she could lift once, worked out from weight and reps, so heavier sets and extra reps both count.</p>' : ''}
+        ${m === 'e1rm' ? '<p class="muted">Strength is an estimate of the most you could lift once, worked out from weight and reps, so heavier sets and extra reps both count.</p>' : ''}
       </section>`;
     }
     const prCard = `<section class="card"><h3>Recent PRs</h3>
-      ${recent.length ? recent.slice(0, 6).map((r) => `<div class="kv"><span>${esc(NAMES[r.ek] || r.ek)} · ${esc(fmtSet(r.set))}</span><span class="muted">${r.m}, ${esc(short(r.date))}</span></div>`).join('') : '<p class="muted">PRs show up here as soon as she beats an earlier set.</p>'}</section>`;
+      ${recent.length ? recent.slice(0, 6).map((r) => `<div class="kv"><span>${esc(NAMES[r.ek] || r.ek)} · ${esc(fmtSet(r.set))}</span><span class="muted">${r.m}, ${esc(short(r.date))}</span></div>`).join('') : '<p class="muted">PRs show up here as soon as you beat an earlier set.</p>'}</section>`;
 
     $('view').innerHTML = `<div class="head"><h2>Progress</h2></div>${stats}<a class="card banner" href="#/review"><b>Month in review</b><span>Workouts, PRs and biggest gains, month by month</span></a>${lift}${prCard}${cal}${body}`;
     drawChart('chart', liftSeries, liftUnit);
@@ -330,7 +372,7 @@
       const n = Object.values(prs[k] || {}).flat().filter(Boolean).length;
       return `<article class="card session"><div class="top"><h3>${esc(S[s.day] ? S[s.day].name : s.day)}</h3><span class="muted">${esc(nice(s.date))}</span></div>
         ${n ? `<div class="muted">${n} PR${n > 1 ? 's' : ''}</div>` : ''}
-        <ul>${items.map(([ek, a]) => `<li><span>${esc(NAMES[ek] || ek)}</span><span>${esc(a.filter(filled).map(fmtSet).join(', '))}</span></li>`).join('')}</ul>
+        <ul>${items.map(([ek, a]) => `<li><span>${esc(NAMES[ek] || ek)}</span><span>${esc(fmtSets(a.filter(filled)))}</span></li>`).join('')}</ul>
         <div class="tools"><button type="button" data-act="del" data-k="${esc(k)}">Delete</button></div></article>`;
     }).join('') : '<p class="empty">No workouts logged yet. Your sessions show up here.</p>');
   }
@@ -464,7 +506,7 @@
         <div class="stat"><b>${r.prCount}</b><span>PRs</span></div>
         <div class="stat"><b>${r.sets}</b><span>sets</span></div>
         <div class="stat"><b>${r.volume >= 10000 ? (r.volume / 1000).toFixed(1) + 'k' : r.volume.toLocaleString()}</b><span>lb lifted in total</span></div></div>
-      ${r.gains.length ? `<section class="card"><h3>Biggest gains</h3>${r.gains.map((g) => `<div class="kv"><span>${esc(g.name)}</span><span class="up">+${g.gain} lb</span></div>`).join('')}<p class="muted">Estimated 1-rep max: best this month compared with her best before it.</p></section>` : ''}
+      ${r.gains.length ? `<section class="card"><h3>Biggest gains</h3>${r.gains.map((g) => `<div class="kv"><span>${esc(g.name)}</span><span class="up">+${g.gain} lb</span></div>`).join('')}<p class="muted">Estimated 1-rep max: best this month compared with your best before it.</p></section>` : ''}
       <section class="card">${r.fav ? `<div class="kv"><span>Most-done workout</span><span>${esc(r.fav)}</span></div>` : ''}
         ${r.bodyChange != null ? `<div class="kv"><span>Bodyweight</span><span>${r.bodyChange >= 0 ? '+' : '−'}${Math.abs(r.bodyChange)} lb</span></div>` : ''}
         ${r.note ? `<p class="note">${esc(r.note)}</p><span class="muted">Cam</span>` : ''}</section>`;
@@ -494,6 +536,7 @@
     for (const a of document.querySelectorAll('.tabbar a')) a.classList.toggle('on', a.dataset.tab === route || (route === 'edit' && a.dataset.tab === 'settings') || (route === 'review' && a.dataset.tab === 'progress'));
     const sub = BY_WEEKDAY[new Date().getDay()];
     $('sub').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + (sub ? ` · ${SPLIT()[sub].name} day` : ' · Rest day');
+    $('topbar').hidden = route !== 'today';
     renderChips();
     if (route === 'progress') renderProgress();
     else if (route === 'history') renderHistory();
@@ -506,7 +549,7 @@
   // ---------- events ----------
   document.addEventListener('click', (e) => {
     const dayBtn = e.target.closest('[data-day]');
-    if (dayBtn) { day = dayBtn.dataset.day; if (route !== 'today') location.hash = '#/today'; else { render(); scrollTo(0, 0); } return; }
+    if (dayBtn) { day = dayBtn.dataset.day; openEk = undefined; editI = null; if (route !== 'today') location.hash = '#/today'; else { render(); scrollTo(0, 0); } return; }
     const mb = e.target.closest('[data-metric]');
     if (mb) { metric = mb.dataset.metric; render(); return; }
     const cn = e.target.closest('[data-calnav]');
@@ -528,40 +571,44 @@
       else { b.dataset.sure = '1'; b.textContent = 'Tap again to delete'; }
       return;
     }
-    const card = b.closest('.card[data-ex]'); if (!card) return;
-    const ek = card.dataset.ex, sess = sessionFor(day), k = keyFor(day);
-    const n = SPLIT()[day].ex.find((x) => x[0] === ek)[2];
+    const card = b.closest('.lift'); if (!card) return;
+    const ek = card.dataset.ex, sess = sessionFor(day), k = keyFor(day), n = SPLIT()[day].ex.find((x) => x[0] === ek)[2];
+    const sets = (sess.ex[ek] = sess.ex[ek] || []), d = drafts[ek];
+    if (act === 'open') { editI = null; openEk = openEk === ek ? null : ek; render(); showOpen(); return; }
     if (act === 'hist') { openHist.has(ek) ? openHist.delete(ek) : openHist.add(ek); render(); return; }
-    if (act === 'note') {
-      if (openNote.has(ek)) openNote.delete(ek); else openNote.add(ek);
-      render();
-      if (openNote.has(ek)) { const t = document.querySelector(`textarea[data-note="${ek}"]`); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+    if (act === 'note') { if (openNote.has(ek)) openNote.delete(ek); else openNote.add(ek); render(); const t = document.querySelector('.noteedit textarea'); if (t) t.focus(); return; }
+    if (act === 'minus' || act === 'plus') {
+      const f = b.dataset.f, dir = act === 'plus' ? 1 : -1, v = Math.max(f === 'r' ? 1 : 0, Math.round((d[f] + dir * stepOf(f, d[f], dir)) * 100) / 100);
+      d[f] = v; $('num-' + f).value = v; saveDrafts(); return;
+    }
+    if (act === 'tile') { const i = +b.dataset.i; editI = editI === i ? null : i; delete drafts[ek]; render(); return; }
+    if (act === 'cancel') { editI = null; delete drafts[ek]; render(); return; }
+    if (act === 'log') {
+      if (Date.now() - lastTap < 450) return; // a double tap logs one set
+      lastTap = Date.now();
+      for (const inp of document.querySelectorAll('[data-num]')) {
+        const v = num(inp.value), f = inp.dataset.num;
+        if (v == null || v < (f === 'r' ? 1 : 0) || v > (f === 'r' ? 200 : 1500)) { toast(f === 'r' ? 'Check the reps, then log it' : 'Check the weight, then log it'); inp.focus(); lastTap = 0; return; }
+        d[f] = f === 'r' ? Math.round(v) : v;
+      }
+      const i = d.i, fresh = editI == null;
+      while (sets.length < i) sets.push({ w: '', r: '' });
+      sets[i] = { w: d.w || '', r: d.r, d: true };
+      const saved = changed(k); editI = null; delete drafts[ek]; saveDrafts();
+      if (fresh) startTimer();
+      const pr = ((computePRs()[k] || {})[ek] || [])[i];
+      if (fresh && nextSet(ek, n) < 0) openEk = nextLift(ek);
+      render(); showOpen();
+      if (!openEk) scrollTo(0, 0);
+      if (fresh && pr && saved) toast(`${pr}! ${pick(NOTES) || ''}`, 4500);
       return;
     }
-    const sets = (sess.ex[ek] = sess.ex[ek] || []);
-    let celebrate = null;
-    if (act === 'done') {
-      const row = b.closest('.row'), i = +row.dataset.i;
-      while (sets.length <= i) sets.push({ w: '', r: '' });
-      for (const inp of row.querySelectorAll('input')) if (!inp.value && inp.placeholder) sets[i][inp.dataset.f] = inp.placeholder;
-      sets[i].d = !sets[i].d;
-      if (sets[i].d) {
-        startTimer();
-        changed(k);
-        const pr = ((computePRs()[k] || {})[ek] || [])[i];
-        if (pr) celebrate = `${pr}! ${pick(NOTES) || ''}`;
-      }
-    } else if (act === 'copy') {
-      past(ek, k)[0].sets.forEach((s, i) => { sets[i] = { ...(sets[i] || {}), w: s.w ?? '', r: s.r ?? '' }; });
-    } else if (act === 'add') {
-      const c = Math.max(n, sets.length);
-      while (sets.length < c) sets.push({ w: '', r: '' });
-      sets.push({ w: sets[c - 1].w ?? '', r: '' });
-    } else if (act === 'remove') {
-      if (sets.length > n) sets.length -= 1;
-    }
-    changed(k); render();
-    if (celebrate) toast(celebrate, 4500);
+    if (act === 'unset') {
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to delete'; return; }
+      sets.splice(editI, 1); editI = null; delete drafts[ek];
+    } else if (act === 'add') { const c = planSets(ek, n); while (sets.length <= c) sets.push({ w: '', r: '' }); }
+    else if (act === 'remove') { if (sets.length > n) sets.length -= 1; }
+    changed(k); render(); showOpen();
   });
 
   let noteT = null;
@@ -577,12 +624,7 @@
       return;
     }
     if (t.dataset.e) { editInput(t, false); return; }
-    const inp = t.closest('.row input'); if (!inp) return;
-    const row = inp.closest('.row'), ek = row.dataset.ex, i = +row.dataset.i;
-    const sess = sessionFor(day), sets = (sess.ex[ek] = sess.ex[ek] || []);
-    while (sets.length <= i) sets.push({ w: '', r: '' });
-    sets[i][inp.dataset.f] = inp.value.trim();
-    changed(keyFor(day));
+    if (t.dataset.num) { const d = drafts[openEk], v = num(t.value); if (d && v != null && v >= 0) { d[t.dataset.num] = v; saveDrafts(); } }
   });
   document.addEventListener('change', (e) => {
     const t = e.target;
@@ -646,7 +688,7 @@
   // A new day while the app sits open: jump to that day's workout.
   let lastDate = today();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && today() !== lastDate) { lastDate = today(); day = BY_WEEKDAY[new Date().getDay()] || 'rest'; render(); }
+    if (document.visibilityState === 'visible' && today() !== lastDate) { lastDate = today(); day = BY_WEEKDAY[new Date().getDay()] || 'rest'; openEk = undefined; editI = null; render(); }
   });
 
   // ---------- bridge for sync.js ----------
