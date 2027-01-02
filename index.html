@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#c2185b">
+  <meta name="theme-color" content="#dccbfa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#21143a" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,23 +15,22 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Karla:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="wrap">
-      <h1 id="title">Kaitlyn's Lifts</h1>
-      <p id="sub"></p>
-      <nav class="chips" id="chips" aria-label="Choose a workout"></nav>
-    </div>
+  <div class="statusbar" id="statusbar"></div>
+  <header class="topbar" id="topbar">
+    <h1 id="title">Kaitlyn's Lifts</h1>
+    <p id="sub"></p>
+    <nav class="chips" id="chips" aria-label="Choose a workout"></nav>
   </header>
 
-  <main id="view" class="wrap" aria-live="polite"></main>
+  <main id="view" class="wrap"></main>
 
-  <div class="timer" id="timer" role="status" aria-live="polite">
-    <div class="wrap"><strong id="tLeft">1:30</strong><span class="grow">Rest</span>
-      <button id="tMinus" type="button">−15</button><button id="tPlus" type="button">+15</button><button id="tSkip" type="button">Done</button></div>
+  <div class="timer" id="timer" role="timer">
+    <strong id="tLeft">1:30</strong><span class="grow">Rest</span>
+    <button id="tMinus" type="button" aria-label="15 seconds less">−15</button><button id="tPlus" type="button" aria-label="15 seconds more">+15</button><button id="tSkip" type="button">Skip</button>
   </div>
 
   <nav class="tabbar" aria-label="Main">
